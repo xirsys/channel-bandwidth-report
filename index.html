@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xirsys Channel Bandwidth Report</title>
+  <style>
+    /* Xirsys-like dashboard theme */
+    :root {
+      --bg:#222426;          /* page background */
+      --panel:#2d2f33;       /* cards/panels */
+      --panel-2:#35373c;     /* table head, subtle bars */
+      --text:#e6ebf1;        /* base text */
+      --muted:#b1b6bf;       /* secondary text */
+      --accent:#8cc63e;      /* Xirsys green */
+      --danger:#e74c3c;      /* alert red */
+      --border:#2a2b2f;      /* strokes */
+      --shadow:0 6px 16px rgba(0,0,0,.35);
+    }
+    html, body { height: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+    .container { max-width: 1100px; margin: 28px auto; padding: 0 16px; }
+    h1 { font-size: 20px; margin: 0 0 16px; font-weight: 600; color: var(--text); }
+    .panel { background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.03)) , var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; box-shadow: var(--shadow); }
+    .grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+    label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+    input[type="text"], input[type="password"], input[type="date"], input[type="url"] {
+      width: 100%; box-sizing: border-box; height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: #2a2b30; color: var(--text);
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    input::placeholder { color: #8a8f96; }
+    input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(140,198,62,.25); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button { height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border); background: #2a2b30; color: var(--text); cursor: pointer; transition: background .12s ease, transform .02s ease; }
+    button:hover { background: #32343a; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: var(--accent); color: #0b1a04; border-color: #6aa42a; font-weight: 600; }
+    button.primary:hover { background: #9ad14f; }
+    button.danger { background: var(--danger); color: #2b0a0a; border-color: #c0392b; font-weight: 600; }
+    button.danger:hover { background: #ef5d4f; }
+    button[disabled] { opacity: .55; cursor: not-allowed; }
+    .help { color: var(--muted); font-size: 12px; }
+    .spacer { height: 16px; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th { background: var(--panel-2); position: sticky; top: 0; z-index: 1; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .status { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; background: #2a2b30; border: 1px solid var(--border); padding: 6px 10px; border-radius: 999px; font-size: 12px; color: var(--muted); }
+    .warn { background: rgba(231,76,60,0.15); border-color: #7f2a22; color: #ffc9c3; }
+    #log { background: #2a2b30; border: 1px solid var(--border); border-radius: 6px; padding: 10px; max-height: 180px; overflow: auto; font-size: 12px; }
+    .footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Xirsys Channel Bandwidth Report</h1>
+
+    <div class="panel" id="controls">
+      <div class="grid">
+        <div style="grid-column: span 3;">
+          <label for="baseUrl">Base URL</label>
+          <input id="baseUrl" type="url" value="https://global.xirsys.net" placeholder="https://global.xirsys.net">
+        </div>
+        <div style="grid-column: span 1;">
+          <label for="ident">Ident</label>
+          <input id="ident" type="text" placeholder="YOUR_IDENT">
+        </div>
+        <div style="grid-column: span 2;">
+          <label for="secret">Secret Key</label>
+          <input id="secret" type="password" placeholder="YOUR_SECRET_KEY">
+        </div>
+        <div>
+          <label for="gs">Start date</label>
+          <input id="gs" type="date">
+        </div>
+        <div>
+          <label for="ge">End date</label>
+          <input id="ge" type="date">
+        </div>
+        
+        <div style="grid-column: span 6;">
+          <div class="row">
+            <button id="runBtn" class="primary">Run Report</button>
+            <button id="stopBtn" class="danger" disabled>Stop</button>
+            <button id="csvBtn" disabled>Export CSV</button>
+            <span class="help">Credentials are sent via HTTPS using Basic auth directly to your Xirsys endpoint.</span>
+          </div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div id="corsWarn" class="pill warn" style="display:none;">Request blocked by CORS. Run from a server or use a proxy.</div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="panel">
+      <div class="status">
+        <div class="pill" id="progressPill">Idle</div>
+        <div class="pill mono" id="rangePill"></div>
+        <div class="row">
+          <div class="pill" id="countPill">0 channels</div>
+          <div class="pill" id="errorsPill">0 errors</div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="channel">Channel</th>
+              <th data-sort="bytes">Total</th>
+              <th data-sort="recv">Recv</th>
+              <th data-sort="sent">Sent</th>
+              <th data-sort="turnSessions">TURN sessions</th>
+              <th data-sort="stunSessions">STUN sessions</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+      <div class="spacer"></div>
+      <div id="log" class="mono"></div>
+    </div>
+
+  </div>
+
+  <script defer src="js/app.js"></script>
+</body>
+</html>
